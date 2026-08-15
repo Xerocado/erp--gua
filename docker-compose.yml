@@ -1,0 +1,18 @@
+services:
+  postgres:
+    image: postgres:16
+    container_name: erp-agua-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: erp_agua
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5432:5432"
+    volumes:
+      # Mantém os dados do banco entre reinicializações do container.
+      # A remoção do volume apaga os dados locais de desenvolvimento.
+      - erp-agua-db-data:/var/lib/postgresql/data
+
+volumes:
+  erp-agua-db-data:

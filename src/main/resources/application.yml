@@ -1,0 +1,39 @@
+spring:
+  application:
+    name: erp-agua-api
+
+  datasource:
+    # Configurável via variáveis de ambiente para não acoplar o
+    # código a um servidor de banco específico e evitar credenciais
+    # fixas no código-fonte.
+    url: jdbc:postgresql://localhost:5432/erp_agua
+    username: ${DB_USER:postgres}
+    password: ${DB_PASSWORD:postgres}
+
+  jpa:
+    hibernate:
+      # 'update' é adequado apenas em desenvolvimento: o Hibernate
+      # cria e altera tabelas automaticamente com base nas entidades.
+      # Em produção, essa abordagem é substituída por 'validate' em
+      # conjunto com migrations versionadas via Flyway.
+      ddl-auto: update
+    show-sql: true
+    properties:
+      hibernate:
+        format_sql: true
+
+server:
+  port: 8080
+
+jwt:
+  # Chave secreta usada para assinar os tokens. Em produção, deve ser
+  # fornecida por variável de ambiente e não pelo valor padrão de
+  # desenvolvimento local.
+  secret: ${JWT_SECRET:chave-secreta-temporaria-trocar-em-producao-minimo-32-caracteres}
+  # 24 horas, em milissegundos
+  expiration-ms: ${JWT_EXPIRATION_MS:86400000}
+
+admin:
+  seed:
+    email: ${ADMIN_EMAIL:admin@erpagua.com}
+    senha: ${ADMIN_SENHA:admin123}
