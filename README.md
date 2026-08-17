@@ -1,107 +1,209 @@
-# ERP Água — API
+# ERP Agua API
 
-API REST para gestão de uma empresa MEI de fornecimento de água, desenvolvida
-como projeto de estudo com padrão de qualidade voltado para uso real e
-portfólio profissional.
+API REST para gestao operacional e financeira de uma empresa MEI de
+fornecimento recorrente de agua. O sistema registra entregas diarias,
+consolida cobrancas mensais por cliente e prepara a base de dados para uma
+futura integracao fiscal.
 
-O sistema modela um domínio de negócio específico: entregas de água
-registradas dia a dia e consolidadas em fechamentos mensais, que geram
-cobranças e, futuramente, notas fiscais eletrônicas (NF-e).
+> Status: projeto em desenvolvimento, com os modulos principais de cadastro,
+> entregas, fechamento mensal, contas a receber e autenticacao ja
+> implementados.
 
-## Stack técnica
+## Objetivo
 
-- **Java 21** + **Spring Boot 3.3**
-- **Spring Data JPA** / Hibernate
-- **Spring Security** + **JWT** (autenticação stateless)
-- **PostgreSQL** (via Docker Compose em desenvolvimento)
-- **Bean Validation**, **Lombok**
-- **Maven**
+O projeto modela um fluxo de negocio em que as entregas de agua acontecem em
+dias especificos do mes e, no mes seguinte, sao consolidadas em uma cobranca
+mensal unica por cliente. A nota fiscal futura devera usar o fechamento mensal
+como origem dos dados, incluindo as datas das entregas em informacoes
+complementares.
+
+O emitente fiscal deve permanecer configuravel. Dados fiscais, regras
+tributarias e credenciais de emissao nao devem ser fixados no codigo-fonte.
+
+## Stack Tecnica
+
+- Java 21
+- Spring Boot 3.3.4
+- Spring Web
+- Spring Data JPA / Hibernate
+- Spring Security + JWT
+- PostgreSQL via Docker Compose
+- Bean Validation
+- Lombok
+- Maven
 
 ## Arquitetura
 
-Organização em camadas, com separação clara de responsabilidades:
+Organizacao em camadas, com separacao clara de responsabilidades:
 
-```
+```text
 com.erpagua.api
-├── controller   → expõe a API REST (entrada/saída HTTP)
-├── service      → regras de negócio e orquestração
-├── repository   → acesso a dados (Spring Data JPA)
-├── entity       → mapeamento objeto-relacional (tabelas do banco)
-├── dto          → contratos de entrada e saída da API
-├── exception    → exceções customizadas e tratamento centralizado de erros
-├── security     → autenticação/autorização (JWT, Spring Security)
-└── config       → configurações e inicializações da aplicação
+|-- controller   -> endpoints REST e entrada/saida HTTP
+|-- service      -> regras de negocio, transacoes e conversoes Entity/DTO
+|-- repository   -> acesso a dados com Spring Data JPA
+|-- entity       -> entidades JPA e modelo persistente
+|-- dto          -> contratos publicos de request/response
+|-- exception    -> excecoes customizadas e tratamento global de erros
+|-- security     -> autenticacao JWT e configuracao do Spring Security
+`-- config       -> inicializacoes da aplicacao
 ```
 
-Principais decisões de design:
+Principais decisoes tecnicas:
 
-- **DTOs de request/response separados por caso de uso** — entidades nunca
-  são expostas diretamente pela API.
-- **Soft delete** em vez de exclusão física para registros com histórico
-  associado (clientes, por exemplo).
-- **Injeção de dependência via construtor** em toda a aplicação.
-- **Autenticação stateless via JWT**, com filtro de segurança dedicado e
-  usuário administrador provisionado automaticamente na primeira execução.
-- **Transações explícitas** (`@Transactional`) em operações que envolvem
-  múltiplas escritas relacionadas, garantindo atomicidade.
+- UUID como chave primaria nas entidades.
+- DTOs separados para entrada e saida; entidades nao sao expostas diretamente.
+- BigDecimal para valores monetarios.
+- Soft delete em registros com historico associado.
+- Injecao de dependencia via construtor.
+- Transacoes explicitas em operacoes com multiplas escritas relacionadas.
+- Tratamento global de erros com `@RestControllerAdvice`.
+- Autenticacao stateless com JWT.
 
-## Domínio modelado
+## Dominio
 
 | Entidade | Responsabilidade |
 |---|---|
-| `Cliente` | Cadastro de clientes (Pessoa Física ou Jurídica) |
-| `Entrega` | Registro individual de uma entrega de água |
-| `FechamentoMensal` | Consolidação mensal das entregas de um cliente em uma cobrança |
-| `Usuario` | Autenticação e controle de acesso |
+| `Cliente` | Cadastro de clientes Pessoa Fisica ou Juridica |
+| `Entrega` | Registro individual de uma entrega de agua |
+| `FechamentoMensal` | Consolidacao mensal das entregas em uma cobranca |
+| `Usuario` | Autenticacao e base para controle de acesso |
 
-## Funcionalidades implementadas
+## Funcionalidades
 
-- **Clientes**: CRUD completo, com reativação (soft delete)
-- **Entregas**: registro individual e consulta de pendências por cliente
-- **Fechamento mensal**: consolidação de entregas em cobrança, com bloqueio
-  de fechamento duplicado por período
-- **Financeiro**: controle de contas a receber, registro de pagamento
-- **Autenticação**: login com JWT, autorização baseada em perfil
+### Clientes
 
-## Como executar localmente
+- Criacao, consulta, listagem, atualizacao e inativacao.
+- Reativacao de clientes inativos.
+- Validacao condicional de CPF/CNPJ por tipo de pessoa.
+- Bloqueio de duplicidade de CPF/CNPJ.
 
-### Pré-requisitos
+### Entregas
+
+- Registro individual de entregas.
+- Uso de valor unitario informado na entrega ou valor padrao do cliente.
+- Consulta de entregas pendentes de fechamento por cliente.
+
+### Fechamento Mensal
+
+- Consolidacao das entregas pendentes por cliente, mes e ano.
+- Calculo de quantidade de entregas e valor total.
+- Bloqueio de fechamento duplicado para o mesmo cliente e periodo.
+- Vinculo transacional das entregas ao fechamento gerado.
+
+### Financeiro
+
+- Listagem de contas a receber.
+- Registro de pagamento de fechamento mensal.
+- Bloqueio de pagamento duplicado.
+
+### Seguranca
+
+- Login com JWT.
+- Filtro JWT para autenticacao stateless.
+- Usuario administrador criado automaticamente na primeira execucao.
+- Estrutura preparada para autorizacao por perfil.
+
+## Fronteira Fiscal
+
+O projeto ainda nao emite NF-e ou NFS-e. O modulo fiscal deve ser tratado como
+uma integracao futura baseada em documentacao oficial, ambiente de homologacao
+e validacao contabil.
+
+Regras tributarias como CFOP, CST, aliquotas, enquadramento fiscal, tipo de
+nota e obrigatoriedade de certificado digital nao devem ser inferidas no codigo.
+Qualquer decisao fiscal deve ser validada com contador ou documentacao oficial
+da SEFAZ/municipio aplicavel.
+
+## Endpoints Principais
+
+Todas as rotas abaixo, exceto login, exigem o header:
+
+```http
+Authorization: Bearer <token>
+```
+
+| Metodo | Rota | Descricao |
+|---|---|---|
+| `POST` | `/api/auth/login` | Autentica usuario e retorna JWT |
+| `POST` | `/api/clientes` | Cria cliente |
+| `GET` | `/api/clientes` | Lista clientes ativos |
+| `GET` | `/api/clientes/{id}` | Busca cliente por ID |
+| `PUT` | `/api/clientes/{id}` | Atualiza cliente |
+| `DELETE` | `/api/clientes/{id}` | Inativa cliente |
+| `PATCH` | `/api/clientes/{id}/ativar` | Reativa cliente |
+| `POST` | `/api/entregas` | Registra entrega |
+| `GET` | `/api/entregas/pendentes?clienteId={id}` | Lista entregas pendentes |
+| `POST` | `/api/fechamentos` | Gera fechamento mensal |
+| `GET` | `/api/fechamentos?clienteId={id}` | Lista fechamentos por cliente |
+| `GET` | `/api/fechamentos/contas-a-receber` | Lista fechamentos pendentes |
+| `PATCH` | `/api/fechamentos/{id}/pagar` | Registra pagamento |
+
+## Execucao Local
+
+### Pre-requisitos
 
 - JDK 21
 - Maven
-- Docker (para o PostgreSQL local)
+- Docker
 
-### Passos
+### Banco de Dados
 
-1. Iniciar o banco de dados:
-   ```
-   docker compose up -d
-   ```
-2. Executar a aplicação:
-   ```
-   mvn spring-boot:run
-   ```
-3. A API sobe em `http://localhost:8080`.
+```bash
+docker compose up -d
+```
 
-Na primeira execução, um usuário administrador é criado automaticamente
-(credenciais configuráveis via variáveis de ambiente `ADMIN_EMAIL` e
-`ADMIN_SENHA` — ver `application.yml`). A autenticação ocorre em
-`POST /api/auth/login`, retornando um token JWT usado nas demais requisições
-via header `Authorization: Bearer <token>`.
+### Aplicacao
 
-### Variáveis de ambiente relevantes
+```bash
+mvn spring-boot:run
+```
 
-| Variável | Descrição | Padrão (dev) |
+A API fica disponivel em:
+
+```text
+http://localhost:8080
+```
+
+Na primeira execucao, um usuario administrador e criado automaticamente com as
+credenciais configuradas em `application.yml` ou por variaveis de ambiente.
+
+### Variaveis de Ambiente
+
+| Variavel | Descricao | Padrao de desenvolvimento |
 |---|---|---|
-| `DB_USER` / `DB_PASSWORD` | Credenciais do PostgreSQL | `postgres` / `postgres` |
-| `JWT_SECRET` | Chave de assinatura dos tokens JWT | valor de desenvolvimento (não usar em produção) |
-| `JWT_EXPIRATION_MS` | Validade do token, em milissegundos | 86400000 (24h) |
-| `ADMIN_EMAIL` / `ADMIN_SENHA` | Credenciais do usuário administrador inicial | `admin@erpagua.com` / `admin123` |
+| `DB_USER` | Usuario do PostgreSQL | `postgres` |
+| `DB_PASSWORD` | Senha do PostgreSQL | `postgres` |
+| `JWT_SECRET` | Chave de assinatura dos tokens JWT | valor local de desenvolvimento |
+| `JWT_EXPIRATION_MS` | Validade do token em milissegundos | `86400000` |
+| `ADMIN_EMAIL` | E-mail do administrador inicial | `admin@erpagua.com` |
+| `ADMIN_SENHA` | Senha do administrador inicial | `admin123` |
+
+## Exemplo de Login
+
+```bash
+curl -X POST http://localhost:8080/api/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{
+    "email": "admin@erpagua.com",
+    "senha": "admin123"
+  }'
+```
 
 ## Roadmap
 
-- [ ] Cadastro de produtos/serviços
-- [ ] Emissão de NF-e (integração com API fiscal a definir)
-- [ ] Testes automatizados (JUnit/Mockito)
-- [ ] Migrations versionadas com Flyway
-- [ ] Frontend em React
+- [ ] Testes automatizados com JUnit e Mockito.
+- [ ] OpenAPI/Swagger para documentacao interativa da API.
+- [ ] Flyway para migrations versionadas.
+- [ ] Regras de autorizacao com `@PreAuthorize`.
+- [ ] Dockerfile da aplicacao e Compose completo.
+- [ ] Modulo fiscal com entidade propria para nota fiscal.
+- [ ] Integracao fiscal em ambiente de homologacao.
+- [ ] Dashboard e relatorios operacionais.
+
+## Documentacao Tecnica
+
+- [Contexto do projeto](docs/PROJECT_CONTEXT.md)
+
+## Licenca
+
+Distribuido sob a licenca MIT. Consulte [LICENSE](LICENSE).
